@@ -128,7 +128,7 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 		CurrentClothData.FrictionAvg = ( TotalParticleMovement / NumContactingVerticies );
 		CurrentClothData.FrictionAmt = NumContactingVerticies;
 
-		Output.ClothData.Add(AssetName, CurrentClothData);
+		Output.ClothData.Add(CurrentClothData);
 
 		// PrevActorTransform = ActorTransform;
 

@@ -28,7 +28,7 @@ struct FClothRTPCsOutputPin
 	GENERATED_BODY()
 
 	UPROPERTY(BlueprintReadOnly)
-	TMap<FName, FClothRTPCsState> ClothData;
+	TArray<FClothRTPCsState> ClothData;
 };
 
 /*
