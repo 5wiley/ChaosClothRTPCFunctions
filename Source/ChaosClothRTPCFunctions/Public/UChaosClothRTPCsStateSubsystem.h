@@ -1,11 +1,9 @@
-#pragma once
-
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
 // #include "ClothingSystemRuntimeInterface.h"
-// #include "ChaosCloth/ChaosClothingSimulationInteractor.h"
-// #include "ClothingAssetBase.h"
+#include "ChaosCloth/ChaosClothingSimulationInteractor.h"
+#include "ClothingAssetBase.h"
 
 #include "UChaosClothRTPCsStateSubsystem.generated.h"
 

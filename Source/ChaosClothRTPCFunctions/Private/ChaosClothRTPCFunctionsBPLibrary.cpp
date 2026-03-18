@@ -3,6 +3,7 @@
 #include "ChaosClothRTPCFunctionsBPLibrary.h"
 #include "UChaosClothRTPCsStateSubsystem.h"
 #include "ChaosClothRTPCFunctions.h"
+// #include "ClothingSystemRuntimeInterface.h"
 
 UChaosClothRTPCFunctionsBPLibrary::UChaosClothRTPCFunctionsBPLibrary(const FObjectInitializer& ObjectInitializer)
 : Super(ObjectInitializer)
@@ -10,21 +11,7 @@ UChaosClothRTPCFunctionsBPLibrary::UChaosClothRTPCFunctionsBPLibrary(const FObje
 
 }
 
-FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothRTPCFunctionsSampleFunction(float Param)
-{
-	FClothRTPCsOutputPin Output;
-	FClothRTPCsState State;
-
-	Output.ClothData.Empty();
-	State.FrictionAmt = 0.0;
-	State.FrictionAvg = 0.0;
-	FName Name = FName("Test");
-
-	Output.ClothData.Add(Name, State);
-	return Output;
-}
-
-FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::CalculateFrictionInteraction(
+FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrictionRTPCs(
 		USkeletalMeshComponent* SimulatedSkeletalMesh,
 		TArray<UMeshComponent*> ContactingMeshes,
 		const float VertexTouchRadius

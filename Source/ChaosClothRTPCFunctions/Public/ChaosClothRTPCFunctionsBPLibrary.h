@@ -53,18 +53,15 @@ class UChaosClothRTPCFunctionsBPLibrary : public UBlueprintFunctionLibrary
 {
 	GENERATED_UCLASS_BODY()
 
-	UFUNCTION(BlueprintCallable, meta = (DisplayName = "Execute Sample function", Keywords = "ChaosClothRTPCFunctions sample test testing"), Category = "ChaosClothRTPCFunctionsTesting")
-	static FClothRTPCsOutputPin ChaosClothRTPCFunctionsSampleFunction(float Param);
-
 	UFUNCTION(
 		BlueprintCallable,
 		meta = (
-			DisplayName = "Execute Sample function",
-			Keywords = "ChaosClothRTPCFunctions sample test testing"
+			DisplayName = "Caclulate Friction RTPC from Chaos Cloth",
+			Keywords = "ChaosClothRTPCFunctions RTPC friction"
 		),
-		Category = "ChaosClothRTPCFunctionsTesting"
+		Category = "ChaosClothRTPC"
 	)
-	static FClothRTPCsOutputPin CalculateFrictionInteraction(
+	static FClothRTPCsOutputPin ChaosClothCalculateFrictionRTPCs(
 		USkeletalMeshComponent* SimulatedSkeletalMesh,
 		TArray<UMeshComponent*> ContactingMeshes,
 		const float VertexTouchRadius

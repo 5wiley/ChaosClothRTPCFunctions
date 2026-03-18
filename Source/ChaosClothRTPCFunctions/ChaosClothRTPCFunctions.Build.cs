@@ -10,9 +10,7 @@ public class ChaosClothRTPCFunctions : ModuleRules
 
 		PublicIncludePaths.AddRange(
 			new string[] {
-				"InputCore",
-				"ClothingSystemRuntimeInterface",
-				"ChaosCloth"
+				// ... add public include paths required here ...
 			}
 			);
 
@@ -29,6 +27,8 @@ public class ChaosClothRTPCFunctions : ModuleRules
 			{
 				"Core",
 				"ClothingSystemRuntimeInterface",
+				"InputCore", // Added missing public dependency
+				"ChaosCloth" // Added missing public dependency
 				// ... add other public dependencies that you statically link with here ...
 			}
 			);
