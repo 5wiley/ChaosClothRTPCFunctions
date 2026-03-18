@@ -26,28 +26,34 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothRTPCFunctionsS
 
 FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::CalculateFrictionInteraction(
 		USkeletalMeshComponent* SimulatedSkeletalMesh,
-		TArray<UMeshComponent*> ContactingMeshes
+		TArray<UMeshComponent*> ContactingMeshes,
+		const float VertexTouchRadius
 	)
 {
-	if (!SimulatedSkeletalMesh) return;
-
-	UWorld* World = GEngine->GetWorldFromContextObject(SimulatedSkeletalMesh, EGetWorldErrorMode::ReturnNull);
-	if (!World)
-	{
-		//return something // (something must always be returned)
-	}
-
-	UChaosClothRTPCsStateSubsystem* StateSubsystem = World-GetSubsystem<UChaosClothRTPCsStateSubsystem>();
-	if (!StateSubsystem)
-	{
-		//return something // (something must always be returned)
-	}
-
+	// if (!SimulatedSkeletalMesh) return;
 
 	FClothRTPCsOutputPin Output;
 	Output.ClothData.Empty();
 
+	UWorld* World = GEngine->GetWorldFromContextObject(SimulatedSkeletalMesh, EGetWorldErrorMode::ReturnNull);
+	if (!World)
+	{
+		return Output; // Output is empty here
+	}
+
+	UChaosClothRTPCsStateSubsystem* StateSubsystem = World->GetSubsystem<UChaosClothRTPCsStateSubsystem>();
+	if (!StateSubsystem)
+	{
+		return Output; // Output is empty here
+	}
+
+
+
 	const TMap<int32, FClothSimulData>& ClothSimulData = SimulatedSkeletalMesh->GetCurrentClothingData_AnyThread();
+	const USkeletalMesh* SimulatedSkeletalMeshAsset = SimulatedSkeletalMesh->GetSkeletalMeshAsset();
+
+	const FTransform ActorTransform = SimulatedSkeletalMesh->GetComponentTransform();
+	const FTransform PrevActorTransform = StateSubsystem->GetPreviousClothMeshTransform(SimulatedSkeletalMesh);
 
 	// for cloth instances under actor
 	for (const auto& Pair : ClothSimulData)
@@ -57,11 +63,9 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::CalculateFrictionInterac
 		const FClothSimulData& SimData = Pair.Value;
 
 		const TMap<int32, FClothSimulData>& PrevSimulData = StateSubsystem->GetPreviousClothSimData(SimulatedSkeletalMesh);
-		FClothSimulData* PrevSimData = PrevClothSimulData.Find(AssetID);
+		const FClothSimulData* PrevSimData = PrevSimulData.Find(AssetID);
 		// There must be previous and current data for the data extraction to work
-		if (!PrevSimData) return;
-
-		ActorTransform = SkeletalMeshComponent->GetComponentTransform();
+		// if (!PrevSimData) return;
 
 		// Prepare output struct
 		FClothRTPCsState CurrentClothData;
@@ -69,7 +73,7 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::CalculateFrictionInterac
 		// First set asset name to Cloth_Asset_ID
 		FName AssetName = FName(*FString::Printf(TEXT("Cloth_Asset_%d"), AssetID));
 		// But if there is a name, use that instead
-		if (SimulatedSkeletalMesh) if (UClothingAssetBase* ClothingAsset = SimulatedSkeletalMesh->GetMeshClothingAssets()[AssetID])
+		if (SimulatedSkeletalMeshAsset) if (UClothingAssetBase* ClothingAsset = SimulatedSkeletalMeshAsset->GetMeshClothingAssets()[AssetID])
 		{
 			AssetName = ClothingAsset->GetFName();
 		}
@@ -82,16 +86,20 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::CalculateFrictionInterac
 		double TotalParticleMovement = 0.0;
 		int NumContactingVerticies = 0;
 
-		for(constUMeshComponent& ConstactingMesh : ConstactingMeshes)
+		for(UMeshComponent* ContactingMesh : ContactingMeshes)
 		{
+			const FTransform MeshTransform = ContactingMesh->GetComponentTransform();
+			const FTransform PrevMeshTransform = StateSubsystem->GetPreviousContactingMeshTransform(ContactingMesh);
+
 			for (int32 i = 0; i < Positions.Num(); i++)
 			{
-				ParticleVector = FVector::ZeroVector;
 
-				FVector WorldPos = ActorTransform.TransformPosition(FVector(Positions[i]));
-				FVector PrevWorldPos = ActorTransform.TransformPosition(FVector(PrevPositions[i]));
+				FVector ParticleVector = FVector::ZeroVector;
 
-				if (IsVertexTouching(WorldPos, ContactingMesh))
+				const FVector WorldPos = ActorTransform.TransformPosition(FVector(Positions[i]));
+				const FVector PrevWorldPos = PrevActorTransform.TransformPosition(FVector(PrevPositions[i]));
+
+				if (IsVertexTouching(WorldPos, ContactingMesh, VertexTouchRadius))
 				{
 					++NumContactingVerticies;
 					ParticleVector = WorldPos - PrevWorldPos;
@@ -125,57 +133,58 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::CalculateFrictionInterac
 					// );
 				// }
 			}
+
+			StateSubsystem->SetPreviousContactingMeshTransform(ContactingMesh, MeshTransform);
 		}
 
 		// Fill output struct
 		CurrentClothData.FrictionAvg = ( TotalParticleMovement / NumContactingVerticies );
 		CurrentClothData.FrictionAmt = NumContactingVerticies;
 
-		OutputData.ClothData.Add(AssetName, CurrentClothData);
+		Output.ClothData.Add(AssetName, CurrentClothData);
 
 		// PrevActorTransform = ActorTransform;
 
 		UE_LOG(LogTemp, Warning, TEXT("Name: %s"), *CurrentClothData.ClothName.ToString());
 		UE_LOG(LogTemp, Warning, TEXT("Friction Amount: %f"), CurrentClothData.FrictionAmt);
 		UE_LOG(LogTemp, Warning, TEXT("Friction Average: %f"), CurrentClothData.FrictionAvg);
+
 	}
 
-	StateSubsystem->SetPreviousClothSimulData(SimulatedSkeletalMesh, ClothSimulData);
+	StateSubsystem->SetPreviousClothSimData(SimulatedSkeletalMesh, ClothSimulData);
+	StateSubsystem->SetPreviousClothMeshTransform(SimulatedSkeletalMesh, ActorTransform);
+
+	return Output;
 
 	// TODO: previous actor transform and delta time in the state subsystem
 }
 
-bool UChaosClothRTPCFunctionsBPLibrary::IsVertexTouching(const FVector& VertexPos, UMeshComponent& ContactingMesh)
+bool UChaosClothRTPCFunctionsBPLibrary::IsVertexTouching(const FVector& VertexPos, UMeshComponent* ContactingMesh, const float VertexTouchRadius)
 {
 	float RadiusSqr = VertexTouchRadius * VertexTouchRadius;
 
-	for (UMeshComponent* TargetMesh : NearbyMeshes)
+	FClosestPointOnPhysicsAsset ClosestPointPhysics;
+	FVector ClosestPointCollision;
+	float DistanceSqr = -1.0;
+	// This GetClosestPointOnPhysicsAsset requires... the respective point, ???, an whether or not to approximate
+
+
+	if (USkeletalMeshComponent* SkelMesh = Cast<USkeletalMeshComponent>(ContactingMesh))
 	{
-		// if the target mesh does not exist, go to the next loop
-		if (!TargetMesh) continue;
-
-		FClosestPointOnPhysicsAsset ClosestPointPhysics;
-		FVector ClosestPointCollision;
-		float DistanceSqr = -1.0;
-		// This GetClosestPointOnPhysicsAsset requires... the respective point, ???, an whether or not to approximate
-
-
-		if (USkeletalMeshComponent* SkelMesh = Cast<USkeletalMeshComponent>(TargetMesh))
-		{
-			// This returns a squared number because it uses the pythagorean therum to calculate the distance.
-			// The true distance requires a square root, as per the equation. but square root is an expensive operation.
-			DistanceSqr = SkelMesh->GetClosestPointOnPhysicsAsset(VertexPos, ClosestPointPhysics, true);
-		}
-		else if (UStaticMeshComponent* StaticMesh = Cast<UStaticMeshComponent>(TargetMesh))
-		{
-			DistanceSqr = StaticMesh->GetDistanceToCollision(VertexPos, ClosestPointCollision);
-		}
-
-		// less than 0 is an error. 0 is inside the mesh
-		if (DistanceSqr >= 0.0f && DistanceSqr <= RadiusSqr)
-		{
-			return true;
-		}
+		// This returns a squared number because it uses the pythagorean therum to calculate the distance.
+		// The true distance requires a square root, as per the equation. but square root is an expensive operation.
+		DistanceSqr = SkelMesh->GetClosestPointOnPhysicsAsset(VertexPos, ClosestPointPhysics, true);
 	}
+	else if (UStaticMeshComponent* StaticMesh = Cast<UStaticMeshComponent>(ContactingMesh))
+	{
+		DistanceSqr = StaticMesh->GetDistanceToCollision(VertexPos, ClosestPointCollision);
+	}
+
+	// less than 0 is an error. 0 is inside the mesh
+	if (DistanceSqr >= 0.0f && DistanceSqr <= RadiusSqr)
+	{
+		return true;
+	}
+
 	return false;
 }

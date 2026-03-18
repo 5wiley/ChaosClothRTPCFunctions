@@ -3,6 +3,8 @@
 #pragma once
 
 #include "Kismet/BlueprintFunctionLibrary.h"
+#include "ClothingAssetBase.h"
+
 #include "ChaosClothRTPCFunctionsBPLibrary.generated.h"
 
 USTRUCT(BlueprintType)
@@ -64,10 +66,11 @@ class UChaosClothRTPCFunctionsBPLibrary : public UBlueprintFunctionLibrary
 	)
 	static FClothRTPCsOutputPin CalculateFrictionInteraction(
 		USkeletalMeshComponent* SimulatedSkeletalMesh,
-		TArray<UMeshComponent*> ContactingMeshes
+		TArray<UMeshComponent*> ContactingMeshes,
+		const float VertexTouchRadius
 	);
 
 protected:
 
-	bool IsVertexTouching(const FVector& VertexPos, UMeshComponent& ContactingMesh);
+	static bool IsVertexTouching(const FVector& VertexPos, UMeshComponent* ContactingMesh, const float VertexTouchRadius);
 };
