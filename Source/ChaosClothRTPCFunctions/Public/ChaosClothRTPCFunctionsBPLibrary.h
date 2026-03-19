@@ -13,6 +13,9 @@ struct FClothRTPCsState
 	GENERATED_BODY()
 
 	UPROPERTY(BlueprintReadOnly)
+	UMeshComponent* ContactingMesh;
+
+	UPROPERTY(BlueprintReadOnly)
 	FName ClothName;
 
 	UPROPERTY(BlueprintReadOnly)
@@ -62,6 +65,7 @@ class UChaosClothRTPCFunctionsBPLibrary : public UBlueprintFunctionLibrary
 		Category = "ChaosClothRTPC"
 	)
 	static FClothRTPCsOutputPin ChaosClothCalculateFrictionRTPCs(
+		float DeltaTime,
 		USkeletalMeshComponent* SimulatedSkeletalMesh,
 		TArray<UMeshComponent*> ContactingMeshes,
 		const float VertexTouchRadius

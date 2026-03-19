@@ -12,6 +12,7 @@ UChaosClothRTPCFunctionsBPLibrary::UChaosClothRTPCFunctionsBPLibrary(const FObje
 }
 
 FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrictionRTPCs(
+		float DeltaTime,
 		USkeletalMeshComponent* SimulatedSkeletalMesh,
 		TArray<UMeshComponent*> ContactingMeshes,
 		const float VertexTouchRadius
@@ -19,32 +20,46 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 {
 	// if (!SimulatedSkeletalMesh) return;
 
+	UE_LOG(LogTemp, Warning, TEXT("Function Called!"));
+
 	FClothRTPCsOutputPin Output;
 	Output.ClothData.Empty();
 
 	UWorld* World = GEngine->GetWorldFromContextObject(SimulatedSkeletalMesh, EGetWorldErrorMode::ReturnNull);
 	if (!World)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Could not find world from Skeletal Mesh"));
 		return Output; // Output is empty here
 	}
 
 	UChaosClothRTPCsStateSubsystem* StateSubsystem = World->GetSubsystem<UChaosClothRTPCsStateSubsystem>();
 	if (!StateSubsystem)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Could not create state subsystem"));
 		return Output; // Output is empty here
 	}
 
-
+	float SquaredDeltaTime = DeltaTime * DeltaTime;
 
 	const TMap<int32, FClothSimulData>& ClothSimulData = SimulatedSkeletalMesh->GetCurrentClothingData_AnyThread();
 	const USkeletalMesh* SimulatedSkeletalMeshAsset = SimulatedSkeletalMesh->GetSkeletalMeshAsset();
 
+	if (!&ClothSimulData)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Could not find current cloth sim data"));
+		return Output;
+	}
+
 	const FTransform ActorTransform = SimulatedSkeletalMesh->GetComponentTransform();
 	const FTransform PrevActorTransform = StateSubsystem->GetPreviousClothMeshTransform(SimulatedSkeletalMesh);
+	const FVector ActorTransformVectorPerFrame = ActorTransform.GetLocation() - PrevActorTransform.GetLocation();
+	// const FVector ActorSquaredDistancePerFrame = FVector::DistSquared(ActorTransform.GetLocation(), PrevActorTransform.GetLocation());
+	// const double ActorVelocity = ActorSquaredDistancePerFrame / SquaredDeltaTime;
 
 	// for cloth instances under actor
 	for (const auto& Pair : ClothSimulData)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("For Simdata"));
 		// Set current cloth data
 		const int32 AssetID = Pair.Key;
 		const FClothSimulData& SimData = Pair.Value;
@@ -52,7 +67,11 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 		const TMap<int32, FClothSimulData>& PrevSimulData = StateSubsystem->GetPreviousClothSimData(SimulatedSkeletalMesh);
 		const FClothSimulData* PrevSimData = PrevSimulData.Find(AssetID);
 		// There must be previous and current data for the data extraction to work
-		// if (!PrevSimData) return;
+		if (!PrevSimData)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Could not find previos cloth sim data"));
+			return Output;
+		}
 
 		// Prepare output struct
 		FClothRTPCsState CurrentClothData;
@@ -71,16 +90,23 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 		const TArray<FVector3f, TAlignedHeapAllocator<16>> PrevPositions = PrevSimData->Positions;
 
 		double TotalParticleMovement = 0.0;
+		double TotalParticleMovementSquared = 0.0;
 		int NumContactingVerticies = 0;
 
 		for(UMeshComponent* ContactingMesh : ContactingMeshes)
 		{
-			const FTransform MeshTransform = ContactingMesh->GetComponentTransform();
-			const FTransform PrevMeshTransform = StateSubsystem->GetPreviousContactingMeshTransform(ContactingMesh);
+			UE_LOG(LogTemp, Warning, TEXT("For Mesh"));
+
+			const FTransform ContactingMeshTransform = ContactingMesh->GetComponentTransform();
+			const FTransform PrevContactingMeshTransform = StateSubsystem->GetPreviousContactingMeshTransform(ContactingMesh);
+			const FVector ContactingMeshTransformVectorPerFrame = ContactingMeshTransform.GetLocation() - PrevContactingMeshTransform.GetLocation();
+
+			const FVector RelativeVector = ActorTransformVectorPerFrame - ContactingMeshTransformVectorPerFrame;
+			// float RelativeVelocity = RelativeVector.SizeSquared() / SquaredDeltaTime;
 
 			for (int32 i = 0; i < Positions.Num(); i++)
 			{
-
+				UE_LOG(LogTemp, Warning, TEXT("For vector"));
 				FVector ParticleVector = FVector::ZeroVector;
 
 				const FVector WorldPos = ActorTransform.TransformPosition(FVector(Positions[i]));
@@ -90,8 +116,9 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 				{
 					++NumContactingVerticies;
 					ParticleVector = WorldPos - PrevWorldPos;
-					const double ParticleMovement = ParticleVector.Size();
-					TotalParticleMovement += ParticleMovement;
+					const FVector RelativeParticleVector = ParticleVector - RelativeVector;
+					const float ParticleMovementSquared = ParticleVector.SizeSquared() / SquaredDeltaTime;
+					TotalParticleMovementSquared += ParticleMovementSquared;
 
 					// DrawDebugDirectionalArrow(
 					// 			GetWorld(),           // The world context
@@ -121,14 +148,16 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 				// }
 			}
 
-			StateSubsystem->SetPreviousContactingMeshTransform(ContactingMesh, MeshTransform);
+			StateSubsystem->SetPreviousContactingMeshTransform(ContactingMesh, ContactingMeshTransform);
+
+			// Fill output struct
+			CurrentClothData.ContactingMesh = ContactingMesh;
+			CurrentClothData.FrictionAvg = ( TotalParticleMovementSquared / NumContactingVerticies );
+			CurrentClothData.FrictionAmt = NumContactingVerticies;
+
+			Output.ClothData.Add(CurrentClothData);
 		}
 
-		// Fill output struct
-		CurrentClothData.FrictionAvg = ( TotalParticleMovement / NumContactingVerticies );
-		CurrentClothData.FrictionAmt = NumContactingVerticies;
-
-		Output.ClothData.Add(CurrentClothData);
 
 		// PrevActorTransform = ActorTransform;
 
