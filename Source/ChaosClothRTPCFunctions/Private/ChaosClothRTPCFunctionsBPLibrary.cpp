@@ -54,6 +54,9 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 	// const FVector ActorSquaredDistancePerFrame = FVector::DistSquared(ActorTransform.GetLocation(), PrevActorTransform.GetLocation());
 	// const double ActorVelocity = ActorSquaredDistancePerFrame / SquaredDeltaTime;
 
+	double TotalParticleMovementSquared = 0.0;
+	int NumContactingVerticies = 0;
+
 	// for cloth instances under actor
 	for (const auto& Pair : ClothSimulData)
 	{
@@ -73,23 +76,28 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 
 		// Prepare output struct
 		FClothRTPCsState CurrentClothData;
+		CurrentClothData.FrictionAvg = 0.f;
+		CurrentClothData.FrictionAmt = 0.f;
 
 		// First set asset name to Cloth_Asset_ID
 		FName AssetName = FName(*FString::Printf(TEXT("Cloth_Asset_%d"), AssetID));
 		// But if there is a name, use that instead
-		if (SimulatedSkeletalMeshAsset) if (UClothingAssetBase* ClothingAsset = SimulatedSkeletalMeshAsset->GetMeshClothingAssets()[AssetID])
+		if (SimulatedSkeletalMeshAsset)
 		{
-			AssetName = ClothingAsset->GetFName();
+			const auto& ClothingAssets = SimulatedSkeletalMeshAsset->GetMeshClothingAssets();
+			if (ClothingAssets.IsValidIndex(AssetID))
+			{
+				if (UClothingAssetBase* ClothingAsset = ClothingAssets[AssetID])
+				{
+					AssetName = ClothingAsset->GetFName();
+				}
+			}
 		}
 		CurrentClothData.ClothName = AssetName;
 
 		// Iterate through vectors
 		const TArray<FVector3f, TAlignedHeapAllocator<16>>& Positions = SimData.Positions;
 		const TArray<FVector3f, TAlignedHeapAllocator<16>> PrevPositions = PrevSimData->Positions;
-
-		double TotalParticleMovement = 0.0;
-		double TotalParticleMovementSquared = 0.0;
-		int NumContactingVerticies = 0;
 
 		for(UMeshComponent* ContactingMesh : ContactingMeshes)
 		{
@@ -145,14 +153,16 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 
 			StateSubsystem->SetPreviousContactingMeshTransform(ContactingMesh, ContactingMeshTransform);
 
-			// Fill output struct
-			CurrentClothData.ContactingMesh = ContactingMesh;
-			CurrentClothData.FrictionAvg = ( TotalParticleMovementSquared / NumContactingVerticies );
-			CurrentClothData.FrictionAmt = NumContactingVerticies;
-
-			Output.ClothData.Add(CurrentClothData);
 		}
 
+		if (NumContactingVerticies > 0)
+		{
+			CurrentClothData.FrictionAvg = TotalParticleMovementSquared / NumContactingVerticies;
+		}
+		CurrentClothData.FrictionAmt = NumContactingVerticies;
+
+
+		Output.ClothData.Add(CurrentClothData);
 
 		// PrevActorTransform = ActorTransform;
 

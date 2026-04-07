@@ -13,9 +13,6 @@ struct FClothRTPCsState
 	GENERATED_BODY()
 
 	UPROPERTY(BlueprintReadOnly)
-	UMeshComponent* ContactingMesh;
-
-	UPROPERTY(BlueprintReadOnly)
 	FName ClothName;
 
 	UPROPERTY(BlueprintReadOnly)
