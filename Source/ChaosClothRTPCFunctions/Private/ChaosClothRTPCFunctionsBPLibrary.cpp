@@ -3,6 +3,7 @@
 #include "ChaosClothRTPCFunctionsBPLibrary.h"
 #include "UChaosClothRTPCsStateSubsystem.h"
 #include "ChaosClothRTPCFunctions.h"
+#include "DrawDebugHelpers.h"
 // #include "ClothingSystemRuntimeInterface.h"
 
 UChaosClothRTPCFunctionsBPLibrary::UChaosClothRTPCFunctionsBPLibrary(const FObjectInitializer& ObjectInitializer)
@@ -15,7 +16,8 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 		float DeltaTime,
 		USkeletalMeshComponent* SimulatedSkeletalMesh,
 		TArray<UMeshComponent*> ContactingMeshes,
-		const float VertexTouchRadius
+		const float VertexTouchRadius,
+		bool bDrawDebug
 	)
 {
 	// if (!SimulatedSkeletalMesh) return;
@@ -123,32 +125,36 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 					const float ParticleMovementSquared = ParticleVector.SizeSquared() / SquaredDeltaTime;
 					TotalParticleMovementSquared += ParticleMovementSquared;
 
-					// DrawDebugDirectionalArrow(
-					// 			GetWorld(),           // The world context
-					// 			WorldPos,        // Where the movement started
-					// 			PrevWorldPos,          // Where the movement ended
-					// 			10.0f,                // Size of the arrow head
-					// 			FColor::Red,          // Color
-					// 			false,                // Persistent (true = stays forever, false = one frame)
-					// 			-1.f,                 // Lifetime (use -1 if drawing every tick)
-					// 			SDPG_Foreground,                    // Depth priority
-					// 			0.3f                  // Thickness of the line
-					// );
+					if (bDrawDebug) {
+						DrawDebugDirectionalArrow(
+									World,           // The world context
+									WorldPos,        // Where the movement started
+									PrevWorldPos,          // Where the movement ended
+									10.0f,                // Size of the arrow head
+									FColor::Red,          // Color
+									false,                // Persistent (true = stays forever, false = one frame)
+									-1.f,                 // Lifetime (use -1 if drawing every tick)
+									SDPG_Foreground,                    // Depth priority
+									0.3f                  // Thickness of the line
+						);
+					}
 				}
-				// else
-				// {
-					// DrawDebugDirectionalArrow(
-					// 			GetWorld(),           // The world context
-					// 			WorldPos,        // Where the movement started
-					// 			PrevWorldPos,          // Where the movement ended
-					// 			10.0f,                // Size of the arrow head
-					// 			FColor::Cyan,          // Color
-					// 			false,                // Persistent (true = stays forever, false = one frame)
-					// 			-1.f,                 // Lifetime (use -1 if drawing every tick)
-					// 			SDPG_Foreground,                    // Depth priority
-					// 			0.3f                  // Thickness of the line
-					// );
-				// }
+				else
+				{
+					if (bDrawDebug) {
+						DrawDebugDirectionalArrow(
+									World,           // The world context
+									WorldPos,        // Where the movement started
+									PrevWorldPos,          // Where the movement ended
+									10.0f,                // Size of the arrow head
+									FColor::Cyan,          // Color
+									false,                // Persistent (true = stays forever, false = one frame)
+									-1.f,                 // Lifetime (use -1 if drawing every tick)
+									SDPG_Foreground,                    // Depth priority
+									0.3f                  // Thickness of the line
+						);
+					}
+				}
 			}
 
 			StateSubsystem->SetPreviousContactingMeshTransform(ContactingMesh, ContactingMeshTransform);

@@ -65,7 +65,8 @@ class UChaosClothRTPCFunctionsBPLibrary : public UBlueprintFunctionLibrary
 		float DeltaTime,
 		USkeletalMeshComponent* SimulatedSkeletalMesh,
 		TArray<UMeshComponent*> ContactingMeshes,
-		const float VertexTouchRadius
+		const float VertexTouchRadius,
+		bool bDrawDebug = false
 	);
 
 protected:
