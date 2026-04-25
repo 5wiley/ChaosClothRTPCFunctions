@@ -16,10 +16,10 @@ struct FClothRTPCsState
 	FName ClothName;
 
 	UPROPERTY(BlueprintReadOnly)
-	float FrictionAvg;
+	float FrictionSpeed;
 
 	UPROPERTY(BlueprintReadOnly)
-	float FrictionAmt;
+	float FrictionContact;
 };
 
 USTRUCT(BlueprintType)

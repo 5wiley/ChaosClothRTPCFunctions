@@ -78,8 +78,8 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 
 		// Prepare output struct
 		FClothRTPCsState CurrentClothData;
-		CurrentClothData.FrictionAvg = 0.f;
-		CurrentClothData.FrictionAmt = 0.f;
+		CurrentClothData.FrictionSpeed = 0.f;
+		CurrentClothData.FrictionContact = 0.f;
 
 		// First set asset name to Cloth_Asset_ID
 		FName AssetName = FName(*FString::Printf(TEXT("Cloth_Asset_%d"), AssetID));
@@ -163,9 +163,9 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 
 		if (NumContactingVerticies > 0)
 		{
-			CurrentClothData.FrictionAvg = TotalParticleMovementSquared / NumContactingVerticies;
+			CurrentClothData.FrictionSpeed = FMath::Sqrt(TotalParticleMovementSquared) / NumContactingVerticies;
 		}
-		CurrentClothData.FrictionAmt = NumContactingVerticies;
+		CurrentClothData.FrictionContact = (float)NumContactingVerticies / (float)Positions.Num();
 
 
 		Output.ClothData.Add(CurrentClothData);
@@ -173,8 +173,8 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 		// PrevActorTransform = ActorTransform;
 
 		UE_LOG(LogTemp, Warning, TEXT("Name: %s"), *CurrentClothData.ClothName.ToString());
-		UE_LOG(LogTemp, Warning, TEXT("Friction Amount: %f"), CurrentClothData.FrictionAmt);
-		UE_LOG(LogTemp, Warning, TEXT("Friction Average: %f"), CurrentClothData.FrictionAvg);
+		UE_LOG(LogTemp, Warning, TEXT("Friction Contact Amount: %f"), CurrentClothData.FrictionContact);
+		UE_LOG(LogTemp, Warning, TEXT("Friction Average Speed: %f"), CurrentClothData.FrictionSpeed);
 
 	}
 
