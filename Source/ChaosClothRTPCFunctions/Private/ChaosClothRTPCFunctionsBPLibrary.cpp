@@ -12,6 +12,7 @@ UChaosClothRTPCFunctionsBPLibrary::UChaosClothRTPCFunctionsBPLibrary(const FObje
 
 }
 
+// This function is called by the blueprint's output pin
 FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrictionRTPCs(
 		float DeltaTime,
 		USkeletalMeshComponent* SimulatedSkeletalMesh,
@@ -20,8 +21,6 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 		bool bDrawDebug
 	)
 {
-	// if (!SimulatedSkeletalMesh) return;
-
 	FClothRTPCsOutputPin Output;
 	Output.ClothData.Empty();
 
@@ -101,8 +100,18 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 		const TArray<FVector3f, TAlignedHeapAllocator<16>>& Positions = SimData.Positions;
 		const TArray<FVector3f, TAlignedHeapAllocator<16>> PrevPositions = PrevSimData->Positions;
 
+		if (ContactingMeshes.IsEmpty())
+		{
+			// Fill empty cloth data and move on to the next cloth object
+			Output.ClothData.Add(CurrentClothData);
+			continue;
+			UE_LOG(LogTemp, Warning, TEXT("Contacting mesh array is empty, skipping"));
+		}
+
 		for(UMeshComponent* ContactingMesh : ContactingMeshes)
 		{
+			if (!ContactingMesh) continue;
+
 			const FTransform ContactingMeshTransform = ContactingMesh->GetComponentTransform();
 			const FTransform PrevContactingMeshTransform = StateSubsystem->GetPreviousContactingMeshTransform(ContactingMesh);
 			const FVector ContactingMeshTransformVectorPerFrame = ContactingMeshTransform.GetLocation() - PrevContactingMeshTransform.GetLocation();
@@ -122,7 +131,13 @@ FClothRTPCsOutputPin UChaosClothRTPCFunctionsBPLibrary::ChaosClothCalculateFrict
 					++NumContactingVerticies;
 					ParticleVector = WorldPos - PrevWorldPos;
 					const FVector RelativeParticleVector = ParticleVector - RelativeVector;
-					const float ParticleMovementSquared = ParticleVector.SizeSquared() / SquaredDeltaTime;
+					if SquaredDeltaTime <= 0
+					{
+						const float ParticleMovementSquared = 0;
+						UE_LOG(LogTemp, Warning, TEXT("deltatime is 0 or below. Friction speed requires deltatime"));
+					} else {
+						const float ParticleMovementSquared = ParticleVector.SizeSquared() / SquaredDeltaTime;
+					}
 					TotalParticleMovementSquared += ParticleMovementSquared;
 
 					if (bDrawDebug) {
